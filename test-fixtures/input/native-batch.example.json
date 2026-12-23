@@ -1,0 +1,9 @@
+{
+  "referenceVersion": "1.7.9171",
+  "cases": [
+    {"id": "modifier-wheel", "kind": "wheel", "reference": null, "candidate": null},
+    {"id": "button-wheel", "kind": "wheel", "reference": null, "candidate": null},
+    {"id": "thumb-wheel", "kind": "wheel", "reference": null, "candidate": null},
+    {"id": "gesture-click-through", "kind": "button", "reference": null, "candidate": null}
+  ]
+}

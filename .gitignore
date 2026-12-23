@@ -1,0 +1,7 @@
+/src-tauri/target/
+/src-tauri/gen/schemas/
+/dist/
+/.build.*/
+/library-read-*/
+.DS_Store
+__pycache__/

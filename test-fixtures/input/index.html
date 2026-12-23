@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>鼠标输入对照样本</title>
+<style>
+body{font:16px system-ui;margin:32px;color-scheme:light dark}button{margin-right:10px;padding:8px}
+#area{width:min(620px,90vw);height:280px;overflow:scroll;border:2px solid #6a84b5;overscroll-behavior:contain}
+#grid{width:1800px;height:1800px;background:repeating-linear-gradient(0deg,transparent 0 59px,#7776 60px),repeating-linear-gradient(90deg,transparent 0 59px,#7776 60px)}
+</style>
+<h1>鼠标输入对照样本</h1>
+<p>只监听下方框里的滚轮和鼠标事件，不记录文本、实际按键或其他窗口。单次最多 15 秒 / 1,000 条。</p>
+<p><button id="start">开始新样本</button><button id="stop" disabled>停止</button><button id="export" disabled>保存 JSON</button></p>
+<p id="status" aria-live="polite">未开始</p>
+<div id="area" tabindex="0" aria-label="测试滚动区域"><div id="grid"></div></div>
+<script src="./sample.js"></script>
+</html>
