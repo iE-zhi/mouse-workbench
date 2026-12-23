@@ -2,6 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in ""|--build-only) ;; *) echo "Usage: $0 [--build-only]" >&2; exit 2;; esac
+# 应用包使用 Tauri 的三段数字版本，写入属性列表前限定格式。
+version=$(plutil -extract version raw src-tauri/tauri.conf.json)
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 cargo build --locked --release --manifest-path src-tauri/Cargo.toml
 dest="$PWD/dist/Mouse Workbench.app"
 # 图标转换或签名失败时只清理本次构建的临时目录。
@@ -19,7 +22,7 @@ for size in 16 32 128 256 512; do
   sips -Z "$((size * 2))" src-tauri/icons/icon.png --out "$base@2x.png" >/dev/null
 done
 iconutil -c icns "$iconset" -o "$stage/Contents/Resources/Icon.icns"
-cat > "$stage/Contents/Info.plist" <<'PLIST'
+cat > "$stage/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -29,7 +32,7 @@ cat > "$stage/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Mouse Workbench</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleIconFile</key><string>Icon</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

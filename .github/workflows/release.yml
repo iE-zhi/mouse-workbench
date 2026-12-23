@@ -1,0 +1,78 @@
+name: 构建并发布 macOS 安装包
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 已有版本标签（如 v0.1.0），将替换该版本的同名 DMG
+        required: true
+        type: string
+
+# 同一版本的发布串行执行，避免上传途中被新任务取消。
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      # 固定编译器及配套的 rustfmt 和 Clippy。
+      RUSTUP_TOOLCHAIN: '1.98.1'
+    steps:
+      - name: 检查版本标签
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+
+      - name: 测试并构建应用
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+          # 回归脚本离线运行，先按锁文件下载当前平台的依赖。
+          cargo fetch --locked --manifest-path src-tauri/Cargo.toml --target aarch64-apple-darwin
+          ./script/verify.sh --build
+
+      - name: 制作并校验 DMG
+        run: |
+          app='dist/Mouse Workbench.app'
+          [[ "v$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$TAG" ]]
+          dmg="Mouse-Workbench-${TAG#v}-arm64.dmg"
+          # 仅打包正式应用和安装快捷方式，临时目录由运行器回收。
+          stage=$(mktemp -d)
+          ditto "$app" "$stage/Mouse Workbench.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname 'Mouse Workbench' -srcfolder "$stage" -fs HFS+ -format UDZO "$dmg"
+          hdiutil verify "$dmg"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: 发布安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 发布前确认远端标签仍指向本次构建的提交。
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" == "$(git rev-parse HEAD)" ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] && gh release view "$TAG" >/dev/null; then
+            gh release upload "$TAG" "$DMG" --clobber
+          else
+            gh release create "$TAG" "$DMG" --verify-tag --title "Mouse Workbench $TAG" \
+              --notes '适用于 Apple 芯片 Mac。打开 DMG，将 Mouse Workbench 拖入「应用程序」。应用使用临时签名，未经 Apple 公证。'
+          fi
+          # 比对 GitHub 返回的附件摘要，上传不完整时标记任务失败。
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
+            jq -r --arg name "$DMG" '.assets[] | select(.name == $name) | .digest')
+          [[ "$digest" == "sha256:$(shasum -a 256 "$DMG" | cut -d' ' -f1)" ]]
